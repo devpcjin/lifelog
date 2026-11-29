@@ -15,6 +15,13 @@
       "when": 1795929552132,
       "tag": "0001_sleep_sessions_id_pk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795931363227,
+      "tag": "0002_readonly_role",
+      "breakpoints": true
     }
   ]
 }
