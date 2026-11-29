@@ -10,7 +10,10 @@ services:
       POSTGRES_DB: lifelog
     command: postgres -c shared_buffers=64MB
     mem_limit: 256m
-    # ports 없음: 같은 compose 네트워크의 app/migrate만 postgres:5432로 접근한다.
+    # DB 조회용. NAS 자신(127.0.0.1)에만 열어서 LAN/Tailscale에서는 직접 못 붙고 SSH 터널로만 접근한다.
+    # app/migrate는 포트와 관계없이 compose 네트워크의 postgres:5432로 접속한다.
+    ports:
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
