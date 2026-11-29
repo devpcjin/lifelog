@@ -109,6 +109,47 @@ curl -X POST localhost:3000/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sleep","arguments":{}}}'
 ```
 
+### Claude 커스텀 커넥터로 연결하기
+
+claude.ai(웹·모바일)에서 NAS의 `/mcp`를 쓰려면 인터넷에서 HTTPS로 닿아야 한다.
+Tailscale Funnel로 **`/mcp` 경로 하나만** 공개한다. `/ingest`, `/health`는 계속 tailnet 안에서만 닿는다.
+
+1. Tailscale 관리 콘솔에서 이 tailnet의 HTTPS 인증서와 Funnel을 켠다 (NAS 기기에 `funnel` 권한).
+2. NAS에서 Funnel을 연다.
+
+   ```sh
+   sudo tailscale funnel --bg --set-path /mcp http://127.0.0.1:3000/mcp
+   sudo tailscale funnel status    # https://<기기>.<tailnet>.ts.net/mcp 가 보이면 성공
+   ```
+
+   시놀로지 패키지라 `tailscale`을 못 찾으면 `/var/packages/Tailscale/target/bin/tailscale`로 부른다.
+   끄려면 `sudo tailscale funnel reset`.
+
+3. claude.ai → 설정 → 커넥터 → **커스텀 커넥터 추가**
+
+   | 항목 | 값 |
+   |---|---|
+   | URL | `https://<기기>.<tailnet>.ts.net/mcp` |
+   | 인증 | 로그인 없음 |
+   | 요청 헤더 | `Authorization: Bearer <MCP_API_KEY>` (NAS `.env`의 값) |
+
+4. tailnet 밖(예: 휴대폰 데이터)에서 확인한다.
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<기기>.<tailnet>.ts.net/mcp   # 401 (키 없음)
+   curl -s -o /dev/null -w '%{http_code}\n' https://<기기>.<tailnet>.ts.net/health         # 404 (공개 안 됨)
+   ```
+
+**보호 계층**: 인터넷에 열리는 건 `/mcp` 하나지만, 거기에 닿아도 아래 세 겹을 차례로 지나야 한다.
+
+| 계층 | 막는 것 |
+|---|---|
+| Funnel 경로 제한 | `/mcp` 외 경로(`/ingest`, `/health`)는 인터넷에서 아예 닿지 않는다 |
+| Bearer 키 (`MCP_API_KEY`) | 키가 없거나 틀리면 401. 수집 키(`INGEST_API_KEY`)와 달라서 하나가 새도 다른 쪽은 안전하다 |
+| 읽기 전용 DB 계정 (`lifelog_readonly`) | 키가 새더라도 `sleep_sessions` 조회만 된다. 원문(`raw_events`) 읽기와 모든 쓰기·스키마 변경은 DB가 거부한다 |
+
+키가 샜다고 의심되면 NAS `.env`의 `MCP_API_KEY`를 새 값(`openssl rand -hex 32`)으로 바꾸고 `sudo docker compose up -d`로 app을 다시 띄운 뒤, 커넥터의 헤더도 바꾼다.
+
 ## NAS 배포
 
 구성: `postgres`(NAS의 `127.0.0.1:5433`에만 공개, SSH 터널로 조회) → `migrate`(마이그레이션 후 종료) → `app`(:3000). NAS는 이미지를 빌드하지 않고 레지스트리에서 pull만 한다.

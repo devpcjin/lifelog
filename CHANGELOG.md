@@ -9,6 +9,8 @@
 ### Added
 
 - README에 공유용 iOS 단축어 링크와 설정 방법 (URL·API 키는 비워서 공유)
+- README에 Claude 커스텀 커넥터 연결 방법 (Tailscale Funnel로 `/mcp`만 공개, 보호 계층 설명)
+- MIT 라이선스
 
 ### Changed
 
