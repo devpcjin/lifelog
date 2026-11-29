@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-29
+
 ### Added
 
 - README에 공유용 iOS 단축어 링크와 설정 방법 (URL·API 키는 비워서 공유)
@@ -19,6 +21,12 @@
 - `pnpm release`의 헬스 체크가 실행 중 버전까지 비교한다. package.json 버전과 다르면 "옛 버전이 떠 있음"으로 실패
 - 개발 도구 `sleep-check.ts`를 `src/scripts/`에서 `scripts/`로 이동 (`pnpm sleep:check`는 그대로)
 - `CLAUDE.md`를 현재 스택·구조·배포 방식에 맞게 갱신
+- Claude 데스크톱 설정 예시의 경로를 자리 표시(`/Users/YOU/...`)로 변경
+- `.gitignore`에 `data/`, `.DS_Store`, `@eaDir/` 추가
+
+### Removed
+
+- 쓰지 않는 `db/init.sql` (스키마 기준은 `drizzle/` 마이그레이션)
 
 ## [0.2.2] - 2026-11-29
 
@@ -61,7 +69,8 @@
 - `sleep_sessions`만 조회할 수 있는 읽기 전용 계정 `lifelog_readonly`
 - Drizzle 마이그레이션(`pnpm db:migrate`), vitest 테스트, 로컬 샘플 점검(`pnpm sleep:check`)
 
-[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/devpcjin/lifelog/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/devpcjin/lifelog/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/devpcjin/lifelog/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/devpcjin/lifelog/compare/v0.1.0...v0.2.0
