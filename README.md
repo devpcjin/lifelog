@@ -34,7 +34,33 @@ curl -X POST localhost:3000/ingest/sleep \
 # → 201 {"id":1,"segmentCount":1,"sessions":[...],"warnings":[]}
 ```
 
-아이폰에서는 `localhost` 대신 Mac의 와이파이 IP(`ipconfig getifaddr en0`)를 쓴다.
+아이폰에서 보낼 때는 아래 iOS 단축어를 쓴다.
+
+## iOS 단축어
+
+공유용 단축어: [수면 데이터 저장하기(공유)](https://www.icloud.com/shortcuts/489da93e9204480f9bc48a53060d7418)
+
+건강 앱에서 **최근 2일의 수면 샘플**을 읽어 `{"segments":[{value,start,end}]}`로 `POST /ingest/sleep`에 보낸다.
+매일 보내면 구간이 겹치지만, 서버가 같은 구간을 중복 제거하고 `sleep_start` 기준으로 upsert하므로 행이 늘지 않는다.
+
+### 설정
+
+공유본에는 주소와 키가 비어 있다. 가져온 뒤 노란 주석이 있는 동작에서 두 값을 채운다.
+
+| 항목 | 값 |
+|---|---|
+| URL | `http://<서버>:3000/ingest/sleep` (NAS면 `http://hub:3000/ingest/sleep`, 맥 개발 서버면 맥의 IP) |
+| `X-API-Key` 헤더 | 서버 `.env`의 `INGEST_API_KEY` |
+
+- NAS로 보낼 때는 아이폰에서도 Tailscale을 켠다 (`hub`는 Tailscale MagicDNS 이름).
+- 처음 실행할 때 건강 데이터 읽기 권한을 허용한다.
+- 매일 자동으로 보내려면 단축어 앱 → 자동화 → "알람이 종료될 때" 또는 "특정 시간"에 이 단축어를 연결한다.
+- 잘 들어갔는지는 응답의 `sessions`, 또는 MCP `get_sleep`으로 확인한다.
+
+### 공유본 갱신
+
+iCloud 링크는 공유한 시점의 사본이다. 단축어를 고치면 다시 공유해서 위 링크를 바꾸고, CHANGELOG에 적는다.
+공유하기 전에 URL과 `X-API-Key` 값이 비어 있는지 꼭 확인한다.
 
 ## MCP (Claude 데스크톱)
 
@@ -77,7 +103,7 @@ curl -X POST localhost:3000/mcp \
 
 ## NAS 배포
 
-구성: `postgres`(포트 공개 없음) → `migrate`(마이그레이션 후 종료) → `app`(:3000). NAS는 이미지를 빌드하지 않고 레지스트리에서 pull만 한다.
+구성: `postgres`(NAS의 `127.0.0.1:5433`에만 공개, SSH 터널로 조회) → `migrate`(마이그레이션 후 종료) → `app`(:3000). NAS는 이미지를 빌드하지 않고 레지스트리에서 pull만 한다.
 
 ### 최초 1회
 
@@ -99,7 +125,7 @@ curl -X POST localhost:3000/mcp \
 3. 맥에서 배포한다.
 
    ```sh
-   pnpm release 0.1.0
+   pnpm release <버전>   # 예: pnpm release 0.2.2 (package.json의 version과 같게)
    ```
 
    amd64 이미지를 `hub:5050`에 올리고, NAS에서 `APP_VERSION` 갱신 → `compose pull` → `compose up -d` → `/health` 확인까지 한다.

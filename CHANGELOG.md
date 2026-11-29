@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- README에 공유용 iOS 단축어 링크와 설정 방법 (URL·API 키는 비워서 공유)
+
 ### Changed
 
 - 개발 도구 `sleep-check.ts`를 `src/scripts/`에서 `scripts/`로 이동 (`pnpm sleep:check`는 그대로)
