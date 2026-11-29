@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "lifelog": {
+      "command": "/Users/charles/.nvm/versions/node/v26.13.1/bin/node",
+      "args": [
+        "--env-file=/Users/charles/Developer/personal/lifelog/.env",
+        "/Users/charles/Developer/personal/lifelog/src/mcp/stdio.ts"
+      ]
+    }
+  }
+}
