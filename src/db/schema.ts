@@ -15,8 +15,11 @@ export const rawEvents = pgTable(
 export const sleepSessions = pgTable(
   "sleep_sessions",
   {
-    wakeDate: date("wake_date").primaryKey(),
-    sleepStart: timestamp("sleep_start", { withTimezone: true }).notNull(),
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    // 낮잠 때문에 하루에 세션이 여러 개일 수 있어 PK가 아니다.
+    wakeDate: date("wake_date").notNull(),
+    // 같은 밤을 다시 보내면 이 값으로 upsert한다.
+    sleepStart: timestamp("sleep_start", { withTimezone: true }).notNull().unique(),
     sleepEnd: timestamp("sleep_end", { withTimezone: true }).notNull(),
     coreMin: integer("core_min").notNull().default(0),
     deepMin: integer("deep_min").notNull().default(0),
@@ -30,5 +33,8 @@ export const sleepSessions = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   // init.sql의 이름 없는 check에 Postgres가 자동으로 붙이던 이름과 맞춘다.
-  (t) => [check("sleep_sessions_check", sql`${t.sleepEnd} > ${t.sleepStart}`)],
+  (t) => [
+    check("sleep_sessions_check", sql`${t.sleepEnd} > ${t.sleepStart}`),
+    index("idx_sleep_sessions_wake_date").on(t.wakeDate),
+  ],
 );
