@@ -1,0 +1,16 @@
+# 허용 목록 방식: 전부 빼고 이미지에 필요한 것만 다시 넣는다.
+# 새 파일(.env 변형, 데이터 덤프 등)이 생겨도 실수로 이미지에 들어가지 않는다.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!tsconfig.build.json
+!src/
+!drizzle/
+
+# 허용한 폴더 안에서도 다시 뺀다.
+**/*.test.ts
+src/scripts/
+**/.env*
+**/*.local.*

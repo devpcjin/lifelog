@@ -1,0 +1,15 @@
+# 맥 개발용. `docker compose ...`를 실행하면 compose.yaml 위에 자동으로 겹쳐진다.
+# NAS에는 이 파일을 두지 않는다.
+services:
+  postgres:
+    # pnpm dev, pnpm db:migrate, MCP stdio가 맥에서 직접 붙을 수 있게 이 맥에만 공개한다.
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  migrate:
+    image: lifelog-app:dev
+    build: .
+
+  app:
+    image: lifelog-app:dev
+    build: .

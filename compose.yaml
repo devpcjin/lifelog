@@ -1,0 +1,61 @@
+# NAS(운영)용 기본 구성. 맥에서는 compose.override.yaml이 자동으로 겹쳐진다.
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: lifelog-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lifelog
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: lifelog
+    command: postgres -c shared_buffers=64MB
+    mem_limit: 256m
+    # ports 없음: 같은 compose 네트워크의 app/migrate만 postgres:5432로 접근한다.
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifelog -d lifelog"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 배포할 때마다 한 번 실행되고 종료되는 마이그레이션 (app과 같은 이미지)
+  migrate:
+    image: ${REGISTRY:-localhost:5050}/lifelog-app:${APP_VERSION:-dev}
+    container_name: lifelog-migrate
+    command: ["node", "dist/db/migrate.js"]
+    env_file: .env
+    environment:
+      DB_HOST: postgres
+    mem_limit: 128m
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    image: ${REGISTRY:-localhost:5050}/lifelog-app:${APP_VERSION:-dev}
+    container_name: lifelog-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: postgres
+      # V8 힙 상한을 컨테이너 메모리(192m)보다 낮게 잡아, 한도에 닿기 전에 GC가 돌게 한다.
+      NODE_OPTIONS: --max-old-space-size=128
+    mem_limit: 192m
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:
