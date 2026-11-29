@@ -1,4 +1,11 @@
 node_modules/
-.env
-*.local.json
 dist/
+
+# 비밀값과 실제 건강 데이터
+.env
+data/
+*.local.json
+
+# macOS / 시놀로지가 만드는 메타데이터
+.DS_Store
+@eaDir/
