@@ -11,7 +11,8 @@
     "start": "tsx --env-file-if-exists=.env src/index.ts",
     "typecheck": "tsc",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "test": "vitest run"
   },
   "devEngines": {
     "packageManager": {
@@ -32,6 +33,7 @@
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
