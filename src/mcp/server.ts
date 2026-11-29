@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import pkg from "../../package.json" with { type: "json" };
+import { version } from "../version.ts";
 import { type Db, DATE_PATTERN, getSleep, MAX_RANGE_DAYS, resolveRange } from "./queries.ts";
 
 const GET_SLEEP_DESCRIPTION = `Apple Watch로 기록한 수면 세션을 깬 날(wake_date, Asia/Seoul) 기준으로 조회한다.
@@ -15,7 +15,7 @@ const dateArg = (what: string) =>
 /** 도구를 등록한 MCP 서버를 만든다. 전송 방식(stdio/HTTP)은 호출한 쪽이 붙인다. */
 export function createMcpServer(db: Db) {
   // 버전은 package.json 하나만 고치면 되도록 거기서 읽는다.
-  const server = new McpServer({ name: "lifelog", version: pkg.version });
+  const server = new McpServer({ name: "lifelog", version });
 
   server.registerTool(
     "get_sleep",
