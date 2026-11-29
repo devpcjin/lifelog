@@ -7,10 +7,13 @@ Apple Health 데이터를 iOS 단축어로 받아 Postgres에 저장하고, MCP�
 ```sh
 cp .env.example .env          # 비밀값 채우기 (openssl rand -hex 32)
 pnpm install
-docker compose up -d --wait   # Postgres
-pnpm db:migrate               # 마이그레이션 적용 + 읽기 전용 계정 비밀번호 설정
-pnpm dev                      # http://0.0.0.0:3000
+docker compose up -d --wait postgres   # DB만 컨테이너로
+pnpm db:migrate                        # 마이그레이션 적용 + 읽기 전용 계정 비밀번호 설정
+pnpm dev                               # http://0.0.0.0:3000
 ```
+
+앱까지 NAS와 같은 컨테이너 구성으로 띄우려면 `docker compose up --build` (`pnpm dev`와 3000 포트가 겹치니 하나만 띄운다).
+맥에서는 `compose.override.yaml`이 자동으로 겹쳐져서 이미지를 직접 빌드하고 Postgres를 `127.0.0.1:5432`에 공개한다.
 
 ```sh
 pnpm test          # 수면 요약 단위 테스트
@@ -60,3 +63,57 @@ pnpm dlx @modelcontextprotocol/inspector --cli node --env-file=.env src/mcp/stdi
 - 비밀값은 설정 파일에 넣지 않는다. `--env-file`로 프로젝트 `.env`를 읽는다.
 - Node 26은 `.ts`를 바로 실행하므로 tsx 없이 띄운다.
 - 로그는 stderr로만 나가고 `~/Library/Logs/Claude/mcp-server-lifelog.log`에서 볼 수 있다.
+
+### HTTP MCP
+
+같은 서버의 `/mcp`가 Streamable HTTP MCP다 (세션 없음, JSON 응답). `Authorization: Bearer $MCP_API_KEY`가 필요하다.
+
+```sh
+curl -X POST localhost:3000/mcp \
+  -H "Authorization: Bearer $MCP_API_KEY" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sleep","arguments":{}}}'
+```
+
+## NAS 배포
+
+구성: `postgres`(포트 공개 없음) → `migrate`(마이그레이션 후 종료) → `app`(:3000). NAS는 이미지를 빌드하지 않고 레지스트리에서 pull만 한다.
+
+### 최초 1회
+
+1. NAS에 폴더를 만들고 `compose.yaml`만 복사한다. **`compose.override.yaml`은 두지 않는다** (있으면 NAS에서 빌드를 시도한다).
+
+   ```sh
+   ssh hub 'mkdir -p /volume1/docker/lifelog'
+   scp compose.yaml hub:/volume1/docker/lifelog/
+   ```
+
+2. NAS에 `.env`를 만든다. `.env.example`의 키를 채우고 `APP_VERSION`을 추가한다. 맥과 다른 비밀값을 쓰는 게 좋다.
+
+   ```sh
+   ssh hub 'cd /volume1/docker/lifelog && umask 077 && vi .env'
+   ```
+
+   `DATABASE_URL_READONLY`의 호스트는 `localhost` 그대로 둔다 (compose가 `postgres`로 덮어쓴다).
+
+3. 맥에서 배포한다.
+
+   ```sh
+   pnpm release 0.1.0
+   ```
+
+   amd64 이미지를 `hub:5050`에 올리고, NAS에서 `APP_VERSION` 갱신 → `compose pull` → `compose up -d` → `/health` 확인까지 한다.
+   sudo 비밀번호를 한 번 묻는다.
+
+4. 읽기 전용 계정은 따로 만들 필요가 없다. `migrate` 서비스가 마이그레이션(`drizzle/0002_readonly_role.sql`)으로 `lifelog_readonly`를 만들고, `.env`의 `DATABASE_URL_READONLY` 비밀번호로 맞춘다.
+
+### 이후 배포
+
+`package.json`의 `version`을 올리고 커밋·태그한 뒤 `pnpm release <버전>`. `migrate`가 매번 먼저 돌기 때문에 새 마이그레이션도 자동으로 적용된다.
+
+### 확인
+
+```sh
+curl http://hub:3000/health                       # {"ok":true,"version":"..."}
+ssh -t hub 'cd /volume1/docker/lifelog && sudo /usr/local/bin/docker compose ps -a'   # migrate는 Exited (0)이 정상
+```
