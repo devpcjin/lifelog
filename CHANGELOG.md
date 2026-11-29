@@ -14,6 +14,7 @@
 
 - 수면 upsert는 새 세션의 `sleep_end`가 기존보다 이르면 갱신하지 않는다 (동기화가 덜 된 일부 데이터가 온전한 밤을 덮어쓰지 않게).
   건너뛴 세션은 응답 `warnings`에 알린다
+- `pnpm release`의 헬스 체크가 실행 중 버전까지 비교한다. package.json 버전과 다르면 "옛 버전이 떠 있음"으로 실패
 - 개발 도구 `sleep-check.ts`를 `src/scripts/`에서 `scripts/`로 이동 (`pnpm sleep:check`는 그대로)
 - `CLAUDE.md`를 현재 스택·구조·배포 방식에 맞게 갱신
 

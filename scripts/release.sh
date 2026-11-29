@@ -41,7 +41,19 @@ ssh -t "$NAS_HOST" "set -e
   sudo $NAS_DOCKER compose pull
   sudo $NAS_DOCKER compose up -d"
 
-echo "▶ 헬스 체크: http://$NAS_HOST:3000/health"
-curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "http://$NAS_HOST:3000/health"
-echo
-echo "✓ $VERSION 배포 완료"
+# 응답만 오는지가 아니라, 새로 빌드한 이미지(package.json 버전)가 떴는지까지 본다.
+# 컨테이너를 바꾸는 사이에는 응답이 없거나 늦을 수 있어 몇 번 다시 묻는다.
+HEALTH_URL="http://$NAS_HOST:3000/health"
+echo "▶ 헬스 체크: $HEALTH_URL (기대 버전 ${PKG_VERSION})"
+RUNNING=""
+for _ in $(seq 1 10); do
+  if BODY="$(curl -fsS --max-time 5 "$HEALTH_URL" 2>/dev/null)"; then
+    RUNNING="$(node -p 'JSON.parse(process.argv[1]).version ?? ""' "$BODY" 2>/dev/null || true)"
+    [[ "$RUNNING" == "$PKG_VERSION" ]] && break
+  fi
+  sleep 3
+done
+
+[[ -n "$RUNNING" ]] || die "헬스 체크 응답 없음: $HEALTH_URL (NAS에서 compose ps, compose logs app 확인)"
+[[ "$RUNNING" == "$PKG_VERSION" ]] || die "옛 버전이 떠 있음: 실행 중 ${RUNNING}, 기대 ${PKG_VERSION} (compose pull이 새 이미지를 받았는지 확인)"
+echo "✓ ${VERSION} 배포 완료 (실행 중 버전 ${RUNNING})"
