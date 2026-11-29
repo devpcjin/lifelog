@@ -1,0 +1,59 @@
+# Changelog
+
+이 프로젝트의 주요 변경 사항. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를,
+버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따른다.
+0.x 동안은 단축어·MCP 설정이나 `.env`를 고쳐야 하는 변경이면 부(minor), 그 외는 수(patch)를 올린다.
+
+## [Unreleased]
+
+### Changed
+
+- 개발 도구 `sleep-check.ts`를 `src/scripts/`에서 `scripts/`로 이동 (`pnpm sleep:check`는 그대로)
+- `CLAUDE.md`를 현재 스택·구조·배포 방식에 맞게 갱신
+
+## [0.2.2] - 2026-11-29
+
+### Fixed
+
+- `pnpm release`가 macOS 기본 bash(3.2)에서 `unbound variable`로 멈춰 NAS `.env`의 `APP_VERSION`을 갱신하지 못하던 문제
+- NAS `.env`를 고치는 `sed -i`가 GNU/BSD sed 모두에서 동작하도록 수정
+
+## [0.2.1] - 2026-11-29
+
+### Changed
+
+- NAS에서 DB를 직접 조회할 수 있도록 postgres를 `127.0.0.1:5433`에 공개 (SSH 터널로만 접근)
+
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- 컨테이너 배포: 멀티 스테이지 `Dockerfile`(non-root, prod 의존성만), 허용 목록 방식 `.dockerignore`
+- `compose.yaml`(NAS용, 레지스트리 이미지 pull)과 `compose.override.yaml`(맥 개발용, 로컬 빌드)
+- 일회성 `migrate` 서비스: 배포할 때마다 마이그레이션을 적용한 뒤 app이 뜬다
+- `pnpm release <버전>`: amd64 이미지 빌드·푸시 → NAS `APP_VERSION` 갱신 → `compose pull && up -d` → `/health` 확인
+- HTTP MCP 엔드포인트 `/mcp` (Streamable HTTP, 세션 없음, `Authorization: Bearer`)
+- `/health` 응답에 `version`
+
+### Changed
+
+- **앱 시작에 `MCP_API_KEY`, `DATABASE_URL_READONLY`가 필수.** 기존 `.env`에 추가해야 한다
+- `docker-compose.yaml` → `compose.yaml`로 이름 변경. NAS 구성에서 postgres 포트 비공개
+- 컨테이너 안에서는 `DB_HOST`가 `DATABASE_URL_READONLY`의 호스트보다 우선한다
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- `POST /ingest/sleep`: iOS 단축어의 수면 구간을 `X-API-Key`로 받아 `raw_events`에 원문 저장
+- 수면 요약(`summarizeSleep`): 3시간 공백으로 세션 분리, 낮잠 포함, 깬 날(Asia/Seoul) 기준 `wake_date`,
+  잠들기 전·깬 뒤 Awake 제외, 겹침 경고. 원문 저장과 `sleep_sessions` upsert(`sleep_start` 기준)를 한 트랜잭션으로 처리
+- stdio MCP 서버와 `get_sleep(from?, to?)` 도구 (기본 최근 7일, 최대 90일), Claude 데스크톱 설정 예시
+- `sleep_sessions`만 조회할 수 있는 읽기 전용 계정 `lifelog_readonly`
+- Drizzle 마이그레이션(`pnpm db:migrate`), vitest 테스트, 로컬 샘플 점검(`pnpm sleep:check`)
+
+[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/devpcjin/lifelog/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/devpcjin/lifelog/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/devpcjin/lifelog/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/devpcjin/lifelog/releases/tag/v0.1.0
