@@ -25,18 +25,19 @@ fi
 
 PKG_VERSION="$(node -p 'require("./package.json").version')"
 if [[ "$PKG_VERSION" != "$VERSION" ]]; then
-  echo "⚠ package.json 버전($PKG_VERSION)과 배포 버전($VERSION)이 다릅니다. /health와 MCP는 $PKG_VERSION으로 보고합니다."
+  echo "⚠ package.json 버전(${PKG_VERSION})과 배포 버전(${VERSION})이 다릅니다. /health와 MCP는 ${PKG_VERSION}으로 보고합니다."
   confirm "그래도 계속할까요?" || exit 1
 fi
 
 echo "▶ 빌드 & 푸시: $IMAGE"
 docker buildx build --platform linux/amd64 -t "$IMAGE" --push .
 
-echo "▶ NAS($NAS_HOST)에서 $VERSION으로 갱신 (sudo 비밀번호를 물어봅니다)"
+# 변수 바로 뒤에 한글이 오면 macOS bash 3.2가 한글 바이트까지 변수 이름으로 읽어서, 한글 앞 변수는 ${}로 감싼다.
+echo "▶ NAS(${NAS_HOST})에서 ${VERSION}으로 갱신 (sudo 비밀번호를 물어봅니다)"
 # NAS의 .env에 APP_VERSION 줄이 있으면 바꾸고, 없으면 추가한다.
 ssh -t "$NAS_HOST" "set -e
   cd '$NAS_DIR'
-  if grep -q '^APP_VERSION=' .env; then sed -i 's/^APP_VERSION=.*/APP_VERSION=$VERSION/' .env; else echo 'APP_VERSION=$VERSION' >> .env; fi
+  if grep -q '^APP_VERSION=' .env; then sed -i.bak 's/^APP_VERSION=.*/APP_VERSION=$VERSION/' .env && rm .env.bak; else echo 'APP_VERSION=$VERSION' >> .env; fi
   sudo $NAS_DOCKER compose pull
   sudo $NAS_DOCKER compose up -d"
 
