@@ -12,6 +12,8 @@
 
 ### Changed
 
+- 수면 upsert는 새 세션의 `sleep_end`가 기존보다 이르면 갱신하지 않는다 (동기화가 덜 된 일부 데이터가 온전한 밤을 덮어쓰지 않게).
+  건너뛴 세션은 응답 `warnings`에 알린다
 - 개발 도구 `sleep-check.ts`를 `src/scripts/`에서 `scripts/`로 이동 (`pnpm sleep:check`는 그대로)
 - `CLAUDE.md`를 현재 스택·구조·배포 방식에 맞게 갱신
 

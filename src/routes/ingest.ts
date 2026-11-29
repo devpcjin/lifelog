@@ -1,13 +1,13 @@
-import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { secretMatcher } from "../auth.ts";
 import { db } from "../db/client.ts";
-import { rawEvents, sleepSessions } from "../db/schema.ts";
 import { env } from "../env.ts";
 import { SleepBody } from "../sleep/schema.ts";
+import { saveSleep } from "../sleep/store.ts";
 import { summarizeSleep } from "../sleep/summarize.ts";
+import { seoulDateTime } from "../time.ts";
 
 const isIngestKey = secretMatcher(env.INGEST_API_KEY);
 
@@ -38,50 +38,12 @@ ingest.post("/sleep", async (c) => {
 
   const { sessions, warnings } = summarizeSleep(parsed.data.segments);
 
-  // 원문과 요약이 항상 함께 남도록 한 트랜잭션으로 묶는다.
-  const id = await db.transaction(async (tx) => {
-    // 원문 보존이 목적이라 파싱 결과가 아니라 받은 body를 그대로 저장한다.
-    const [row] = await tx
-      .insert(rawEvents)
-      .values({ kind: "sleep", payload: body })
-      .returning({ id: rawEvents.id });
-    const rawEventId = row!.id;
-
-    if (sessions.length > 0) {
-      await tx
-        .insert(sleepSessions)
-        .values(
-          sessions.map((s) => ({
-            wakeDate: s.wakeDate,
-            sleepStart: s.sleepStart,
-            sleepEnd: s.sleepEnd,
-            coreMin: s.coreMin,
-            deepMin: s.deepMin,
-            remMin: s.remMin,
-            awakeMin: s.awakeMin,
-            awakeCount: s.awakeCount,
-            rawEventId,
-          })),
-        )
-        // excluded는 충돌해서 들어가지 못한 새 행을 가리킨다.
-        .onConflictDoUpdate({
-          target: sleepSessions.sleepStart,
-          set: {
-            wakeDate: sql`excluded.wake_date`,
-            sleepEnd: sql`excluded.sleep_end`,
-            coreMin: sql`excluded.core_min`,
-            deepMin: sql`excluded.deep_min`,
-            remMin: sql`excluded.rem_min`,
-            awakeMin: sql`excluded.awake_min`,
-            awakeCount: sql`excluded.awake_count`,
-            rawEventId: sql`excluded.raw_event_id`,
-            updatedAt: sql`now()`,
-          },
-        });
-    }
-
-    return rawEventId;
-  });
+  const { rawEventId: id, skipped } = await saveSleep(db, body, sessions);
+  for (const s of skipped) {
+    warnings.push(
+      `이미 더 늦게 끝나는 기록이 있어 갱신하지 않음: ${s.wakeDate} 잠든 시각 ${seoulDateTime(s.sleepStart)}`,
+    );
+  }
 
   return c.json(
     {
