@@ -1,9 +1,7 @@
-// Claude 데스크톱이 프로세스로 띄우는 로컬 MCP 서버.
+// Claude 데스크톱이 프로세스로 띄우는 로컬 MCP 서버 (로컬 개발용). NAS에서는 HTTP /mcp를 쓴다.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
 import { z } from "zod";
-import * as schema from "../db/schema.ts";
+import { connectReadonly } from "../db/readonly.ts";
 import { createMcpServer } from "./server.ts";
 
 // stdout은 MCP 프로토콜 전용이라, 라이브러리가 찍는 로그까지 모두 stderr로 돌린다.
@@ -14,9 +12,9 @@ const url = z.url().parse(process.env.DATABASE_URL_READONLY, {
   error: () => "DATABASE_URL_READONLY가 없거나 URL 형식이 아닙니다 (.env 확인)",
 });
 
-// sleep_sessions만 select할 수 있는 계정. 요청이 순서대로 오니 연결은 하나면 된다.
-const sql = postgres(url, { max: 1, onnotice: (n) => console.error("[pg]", n.message) });
-const server = createMcpServer(drizzle(sql, { schema }));
+// 요청이 순서대로 오니 연결은 하나면 된다.
+const { sql, db } = connectReadonly(url, { onnotice: (n) => console.error("[pg]", n.message) });
+const server = createMcpServer(db);
 
 await server.connect(new StdioServerTransport());
 console.error("lifelog MCP (stdio) ready");

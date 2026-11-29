@@ -1,21 +1,18 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
+import { secretMatcher } from "../auth.ts";
 import { db } from "../db/client.ts";
 import { rawEvents, sleepSessions } from "../db/schema.ts";
 import { env } from "../env.ts";
 import { SleepBody } from "../sleep/schema.ts";
 import { summarizeSleep } from "../sleep/summarize.ts";
 
-// 길이가 달라도 timingSafeEqual을 쓸 수 있게 해시로 길이를 맞춘다.
-const digest = (s: string) => createHash("sha256").update(s).digest();
-const expectedKey = digest(env.INGEST_API_KEY);
+const isIngestKey = secretMatcher(env.INGEST_API_KEY);
 
 const requireApiKey = createMiddleware(async (c, next) => {
-  const key = c.req.header("X-API-Key") ?? "";
-  if (!timingSafeEqual(digest(key), expectedKey)) {
+  if (!isIngestKey(c.req.header("X-API-Key"))) {
     return c.json({ error: "unauthorized" }, 401);
   }
   await next();
