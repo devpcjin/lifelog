@@ -32,7 +32,7 @@ export const sleepSessions = pgTable(
       .references(() => rawEvents.id),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  // init.sql의 이름 없는 check에 Postgres가 자동으로 붙이던 이름과 맞춘다.
+  // 처음 스키마(이름 없는 check)에 Postgres가 자동으로 붙였던 이름을 그대로 쓴다.
   (t) => [
     check("sleep_sessions_check", sql`${t.sleepEnd} > ${t.sleepStart}`),
     index("idx_sleep_sessions_wake_date").on(t.wakeDate),
