@@ -12,7 +12,8 @@
     "typecheck": "tsc",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sleep:check": "tsx src/scripts/sleep-check.ts"
   },
   "devEngines": {
     "packageManager": {

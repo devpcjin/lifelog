@@ -12,6 +12,11 @@ pnpm db:migrate               # drizzle/ 마이그레이션 적용
 pnpm dev                      # http://0.0.0.0:3000
 ```
 
+```sh
+pnpm test          # 수면 요약 단위 테스트
+pnpm sleep:check   # data/sleep-sample.local.json(커밋 안 됨)을 요약해 표로 출력
+```
+
 스키마를 바꾸면 `src/db/schema.ts`를 고친 뒤 `pnpm db:generate`로 마이그레이션을 만들고 `pnpm db:migrate`로 적용한다.
 
 ## curl 테스트
