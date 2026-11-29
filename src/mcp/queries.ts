@@ -3,7 +3,7 @@ import { asc, between } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "../db/schema.ts";
 import { sleepSessions } from "../db/schema.ts";
-import { seoulDate, seoulMinute } from "../sleep/time.ts";
+import { seoulDate, seoulMinute } from "../time.ts";
 
 export type Db = PostgresJsDatabase<typeof schema>;
 export type DateRange = { from: string; to: string };

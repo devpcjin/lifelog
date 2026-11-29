@@ -1,4 +1,4 @@
-import { seoulDate, seoulDateTime } from "./time.ts";
+import { seoulDate, seoulDateTime } from "../time.ts";
 
 export type Segment = { value: string; start: string; end: string };
 

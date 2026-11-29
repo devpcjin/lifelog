@@ -1,8 +1,8 @@
 // 로컬 샘플 파일을 summarizeSleep에 넣어 결과를 표로 본다. DB에는 쓰지 않는다.
 import { readFileSync } from "node:fs";
-import { SleepBody } from "../sleep/schema.ts";
-import { summarizeSleep } from "../sleep/summarize.ts";
-import { seoulDateTime } from "../sleep/time.ts";
+import { SleepBody } from "../src/sleep/schema.ts";
+import { summarizeSleep } from "../src/sleep/summarize.ts";
+import { seoulDateTime } from "../src/time.ts";
 
 const path = process.argv[2] ?? "data/sleep-sample.local.json";
 const body = SleepBody.parse(JSON.parse(readFileSync(path, "utf8")));

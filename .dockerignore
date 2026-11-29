@@ -11,6 +11,5 @@
 
 # 허용한 폴더 안에서도 다시 뺀다.
 **/*.test.ts
-src/scripts/
 **/.env*
 **/*.local.*
