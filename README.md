@@ -84,6 +84,14 @@ pnpm dlx @modelcontextprotocol/inspector --cli node --env-file=.env src/mcp/stdi
 
 `examples/claude_desktop_config.json`의 `mcpServers.lifelog`를
 `~/Library/Application Support/Claude/claude_desktop_config.json`에 합치고 Claude 데스크톱을 다시 시작한다.
+앱이 켜져 있는 동안 고치면 앱이 파일을 덮어쓸 수 있으니, ⌘Q로 종료한 뒤 편집한다.
+
+예시의 경로는 자리 표시다. 세 경로를 모두 자기 경로로 바꾼다.
+
+| 자리 표시 | 바꿀 값 |
+|---|---|
+| `/Users/YOU/.nvm/versions/node/v26.x.x/bin/node` | `which node`의 출력 |
+| `/Users/YOU/path/to/lifelog` | 이 저장소의 절대 경로 (저장소에서 `pwd`) |
 
 - 데스크톱 앱은 셸 PATH를 모르므로 `node`도 절대 경로로 적는다 (`which node`). nvm으로 Node를 바꾸면 이 경로도 바꾼다.
 - 비밀값은 설정 파일에 넣지 않는다. `--env-file`로 프로젝트 `.env`를 읽는다.
