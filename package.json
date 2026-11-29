@@ -13,7 +13,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "test": "vitest run",
-    "sleep:check": "tsx src/scripts/sleep-check.ts"
+    "sleep:check": "tsx src/scripts/sleep-check.ts",
+    "mcp": "node --env-file-if-exists=.env src/mcp/stdio.ts",
+    "mcp:inspect": "pnpm dlx @modelcontextprotocol/inspector node --env-file=.env src/mcp/stdio.ts"
   },
   "devEngines": {
     "packageManager": {
@@ -25,6 +27,7 @@
   "packageManager": "pnpm@12.23.0",
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "postgres": "^4.1.1",
