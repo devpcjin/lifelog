@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-02
+
 ### Fixed
 
 - 단축어 조회 기간(최근 2일)이 자정에 걸려 앞부분이 잘린 밤이 같은 깬 날에 중복 세션으로 저장되던 문제.
@@ -76,7 +78,8 @@
 - `sleep_sessions`만 조회할 수 있는 읽기 전용 계정 `lifelog_readonly`
 - Drizzle 마이그레이션(`pnpm db:migrate`), vitest 테스트, 로컬 샘플 점검(`pnpm sleep:check`)
 
-[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/devpcjin/lifelog/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/devpcjin/lifelog/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/devpcjin/lifelog/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/devpcjin/lifelog/compare/v0.2.0...v0.2.1
