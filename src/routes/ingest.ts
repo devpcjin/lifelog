@@ -38,11 +38,16 @@ ingest.post("/sleep", async (c) => {
 
   const { sessions, warnings } = summarizeSleep(parsed.data.segments);
 
-  const { rawEventId: id, skipped } = await saveSleep(db, body, sessions);
-  for (const s of skipped) {
-    warnings.push(
-      `이미 더 늦게 끝나는 기록이 있어 갱신하지 않음: ${s.wakeDate} 잠든 시각 ${seoulDateTime(s.sleepStart)}`,
-    );
+  const { rawEventId: id, skipped, replaced } = await saveSleep(db, body, sessions);
+  for (const { session: s, reason } of skipped) {
+    const what =
+      reason === "fragment"
+        ? "더 일찍 잠든 같은 밤의 기록이 있어 앞부분이 잘린 세션으로 보고 저장하지 않음"
+        : "이미 더 늦게 끝나는 기록이 있어 갱신하지 않음";
+    warnings.push(`${what}: ${s.wakeDate} 잠든 시각 ${seoulDateTime(s.sleepStart)}`);
+  }
+  for (const r of replaced) {
+    warnings.push(`앞부분이 잘린 기존 세션을 지우고 온전한 밤으로 바꿈: 잠든 시각 ${seoulDateTime(r.sleepStart)}`);
   }
 
   return c.json(

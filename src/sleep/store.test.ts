@@ -51,6 +51,10 @@ const fullNight = [
 ];
 // 워치 동기화가 덜 된 상태: 잠든 시각은 같고 새벽 2시까지만 있다.
 const partialNight = fullNight.slice(0, 2);
+// 단축어 조회 기간이 자정에서 시작해 앞부분이 잘린 상태: 깬 시각은 같고 잠든 시각만 늦다.
+const truncatedNight = [seg("Core", "2000-03-02T00:05:00", "2000-03-02T01:00:00"), ...fullNight.slice(1)];
+// 같은 기간에 있는 다음 날 밤. 잘린 밤과 함께 보내도 이건 저장돼야 한다.
+const nextNight = [seg("Core", "2000-03-02T23:30:00", "2000-03-03T06:30:00")];
 
 describe("saveSleep", () => {
   it("일부만 담긴 데이터를 나중에 보내도 저장된 밤이 줄지 않는다", async (ctx) => {
@@ -65,7 +69,7 @@ describe("saveSleep", () => {
       const second = await saveSleep(tx, { segments: partialNight }, partial);
 
       expect(first.skipped).toEqual([]);
-      expect(second.skipped).toEqual(partial);
+      expect(second.skipped).toEqual([{ session: partial[0], reason: "shorter" }]);
 
       const rows = await tx.select().from(sleepSessions).where(eq(sleepSessions.sleepStart, full[0]!.sleepStart));
       expect(rows).toHaveLength(1);
@@ -94,6 +98,52 @@ describe("saveSleep", () => {
 
       const [row] = await tx.select().from(sleepSessions).where(eq(sleepSessions.sleepStart, full[0]!.sleepStart));
       expect(row).toMatchObject({ sleepEnd: full[0]!.sleepEnd, rawEventId: same.rawEventId });
+    });
+  });
+
+  it("앞부분이 잘린 밤은 기존의 온전한 밤 옆에 새로 들어가지 않는다", async (ctx) => {
+    if (!client) return ctx.skip();
+    const { saveSleep } = await import("./store.ts");
+    const { sleepSessions } = await import("../db/schema.ts");
+    const full = summarizeSleep(fullNight).sessions;
+    const later = summarizeSleep([...truncatedNight, ...nextNight]).sessions;
+    expect(later).toHaveLength(2);
+
+    await inRollback(async (tx) => {
+      const first = await saveSleep(tx, { segments: fullNight }, full);
+      const second = await saveSleep(tx, { segments: [...truncatedNight, ...nextNight] }, later);
+
+      expect(second.skipped).toEqual([{ session: later[0], reason: "fragment" }]);
+      expect(second.replaced).toEqual([]);
+
+      const rows = await tx.select().from(sleepSessions).where(eq(sleepSessions.wakeDate, full[0]!.wakeDate));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ sleepStart: full[0]!.sleepStart, rawEventId: first.rawEventId });
+
+      const [next] = await tx.select().from(sleepSessions).where(eq(sleepSessions.sleepStart, later[1]!.sleepStart));
+      expect(next).toMatchObject({ rawEventId: second.rawEventId });
+    });
+  });
+
+  it("잘린 밤이 먼저 저장돼 있으면 온전한 밤이 들어올 때 지운다", async (ctx) => {
+    if (!client) return ctx.skip();
+    const { saveSleep } = await import("./store.ts");
+    const { sleepSessions } = await import("../db/schema.ts");
+    const truncated = summarizeSleep(truncatedNight).sessions;
+    const full = summarizeSleep(fullNight).sessions;
+
+    await inRollback(async (tx) => {
+      await saveSleep(tx, { segments: truncatedNight }, truncated);
+      const second = await saveSleep(tx, { segments: fullNight }, full);
+
+      expect(second.skipped).toEqual([]);
+      expect(second.replaced).toEqual([
+        { sleepStart: truncated[0]!.sleepStart, sleepEnd: truncated[0]!.sleepEnd },
+      ]);
+
+      const rows = await tx.select().from(sleepSessions).where(eq(sleepSessions.wakeDate, full[0]!.wakeDate));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ sleepStart: full[0]!.sleepStart, rawEventId: second.rawEventId });
     });
   });
 });
