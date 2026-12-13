@@ -95,48 +95,57 @@ cmd_doctor() {
   if [[ "$got" == "$want" ]]; then echo "ok   /health version $got (작업 트리와 같음)"; else echo "FAIL /health version '$got' != package.json '$want'"; ok=0; fi
   if curl -fsS -X POST "127.0.0.1:$APP_PORT/mcp" -H "Authorization: Bearer $MCP_API_KEY" \
       -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' 2>/dev/null | grep -q '"get_sleep"'; then
-    echo "ok   MCP 키 유효, get_sleep 등록됨"; else echo "FAIL /mcp tools/list"; ok=0; fi
+      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' 2>/dev/null | grep '"get_sleep"' | grep -q '"get_weight"'; then
+    echo "ok   MCP 키 유효, get_sleep·get_weight 등록됨"; else echo "FAIL /mcp tools/list"; ok=0; fi
   [[ $ok == 1 ]] || die "doctor 실패. 로그: $STATE/app.log"
 }
 
-# ingest <fixture.json> [이름] [--no-key|--key <값>]
+# ingest <sleep|weight> <fixture.json> [이름] [--no-key|--key <값>]
+#   ingest <fixture> ...        → POST /ingest/sleep, 증거 NN-ingest-이름
+#   ingest-weight <fixture> ... → POST /ingest/weight, 증거 NN-ingest-weight-이름
 cmd_ingest() {
   load
-  local file="$1" name="${2:-ingest}" key="$INGEST_API_KEY" n out
+  local kind="$1" file="$2" name="${3:-ingest}" key="$INGEST_API_KEY" n out prefix=ingest
+  [[ "$kind" == sleep ]] || prefix="ingest-$kind"
   [[ -f "$file" ]] || file="$SKILL_DIR/fixtures/$file"
-  [[ -f "$file" ]] || die "fixture 없음: $1"
-  shift $(( $# < 2 ? $# : 2 ))
+  [[ -f "$file" ]] || die "fixture 없음: $2"
+  shift $(( $# < 3 ? $# : 3 ))
   case "${1:-}" in --no-key) key="";; --key) key="$2";; esac
-  n="$(seq_no)"; out="$EVID/$n-ingest-$name"
+  n="$(seq_no)"; out="$EVID/$n-$prefix-$name"
   cp "$file" "$out.req.json"
-  curl -sS -o "$out.res.json" -w '%{http_code}\n' -X POST "127.0.0.1:$APP_PORT/ingest/sleep" \
+  curl -sS -o "$out.res.json" -w '%{http_code}\n' -X POST "127.0.0.1:$APP_PORT/ingest/$kind" \
     -H "X-API-Key: $key" -H 'Content-Type: application/json' --data-binary @"$file" > "$out.status"
   echo "HTTP $(cat "$out.status")"; cat "$out.res.json"; echo
 }
 
-# mcp '<get_sleep arguments JSON>' [이름] [--no-key]   (HTTP /mcp, claude.ai 커넥터 경로)
+# 첫 인자가 get_로 시작하면 도구 이름이다. 없으면 get_sleep (예전 호출 그대로).
+# 결과는 TOOL 변수에, 남은 인자 수는 호출한 쪽이 shift한다.
+tool_arg() { if [[ "${1:-}" == get_* ]]; then TOOL="$1"; return 0; fi; TOOL=get_sleep; return 1; }
+
+# mcp [도구] '<arguments JSON>' [이름] [--no-key]   (HTTP /mcp, claude.ai 커넥터 경로)
 cmd_mcp() {
   load
+  tool_arg "$@" && shift
   local args="${1:-{\}}" name="${2:-mcp}" auth="Authorization: Bearer $MCP_API_KEY" n out
   [[ "${3:-}" == --no-key ]] && auth="X-No-Auth: 1"
   n="$(seq_no)"; out="$EVID/$n-mcp-$name"
-  printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sleep","arguments":%s}}' "$args" > "$out.req.json"
+  printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}' "$TOOL" "$args" > "$out.req.json"
   curl -sS -o "$out.res.json" -w '%{http_code}\n' -X POST "127.0.0.1:$APP_PORT/mcp" -H "$auth" \
     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
     --data-binary @"$out.req.json" > "$out.status"
   echo "HTTP $(cat "$out.status")"; cat "$out.res.json"; echo
 }
 
-# stdio '<get_sleep arguments JSON>' [이름]   (Claude 데스크톱 경로: node src/mcp/stdio.ts)
+# stdio [도구] '<arguments JSON>' [이름]   (Claude 데스크톱 경로: node src/mcp/stdio.ts)
 cmd_stdio() {
   load
+  tool_arg "$@" && shift
   local args="${1:-{\}}" name="${2:-stdio}" n out
   n="$(seq_no)"; out="$EVID/$n-stdio-$name"
   {
     echo '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"verify","version":"0"}}}'
     echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sleep","arguments":%s}}\n' "$args"
+    printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$TOOL" "$args"
   } > "$out.req.jsonl"
   # 응답이 나오기 전에 stdin이 닫히면 서버가 종료되므로 잠깐 열어둔다.
   (cd "$ROOT" && { cat "$out.req.jsonl"; sleep 3; } | app_env node src/mcp/stdio.ts > "$out.res.jsonl" 2> "$out.stderr.log")
@@ -170,10 +179,11 @@ cmd_down() {
 
 case "${1:-}" in
   up) cmd_up;; doctor) cmd_doctor;; down) cmd_down;;
-  ingest) shift; cmd_ingest "$@";;
+  ingest) shift; cmd_ingest sleep "$@";;
+  ingest-weight) shift; cmd_ingest weight "$@";;
   mcp) shift; cmd_mcp "$@";;
   stdio) shift; cmd_stdio "$@";;
   sql) shift; cmd_sql "$@";;
   evidence) load; echo "$EVID";;
-  *) echo "usage: $0 up|doctor|ingest <fixture> [name] [--no-key]|mcp '<args>' [name] [--no-key]|stdio '<args>' [name]|sql '<q>' [name] [--readonly]|evidence|down" >&2; exit 2;;
+  *) echo "usage: $0 up|doctor|ingest <fixture> [name] [--no-key]|ingest-weight <fixture> [name] [--no-key]|mcp [tool] '<args>' [name] [--no-key]|stdio [tool] '<args>' [name]|sql '<q>' [name] [--readonly]|evidence|down" >&2; exit 2;;
 esac
