@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- 검증 스킬 `verify-lifelog` (`.claude/skills/`). 격리된 Postgres와 앱을 띄워 수집 API, MCP `get_sleep`(HTTP·stdio),
+  읽기 전용 계정 권한을 가짜 데이터로 실제 호출하고 증거를 `.verify/evidence/`에 남긴다. 개발 스택과 `.env`는 쓰지 않는다
+- `.gitignore`에 `.verify/` 추가
+
 ## [0.2.4] - 2026-12-02
 
 ### Fixed
