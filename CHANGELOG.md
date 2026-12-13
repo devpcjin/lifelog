@@ -12,7 +12,7 @@
   읽기 전용 계정 권한을 가짜 데이터로 실제 호출하고 증거를 `.verify/evidence/`에 남긴다. 개발 스택과 `.env`는 쓰지 않는다
 - `.gitignore`에 `.verify/` 추가
 - 체중 기록 `POST /ingest/weight` (`{"weightKg","measuredAt"?}`). 서울 날짜 하나에 한 값(`daily_weights`)만 두고,
-  같은 날 다시 보내면 마지막 값으로 바꾼다. 응답의 `replacedKg`(덮어쓴 값)와 `previous`(직전 날 값)로 단축어가 변화량을 보여 준다
+  같은 날 다시 보내면 마지막 값으로 바꾼다. 응답에 `replacedKg`(덮어쓴 값), `previous`(직전 날 값과 `diffKg`), 단축어가 그대로 띄우는 알림 문구 `message`
 - MCP 도구 `get_weight(from?, to?)`. 기본 최근 30일, 최대 366일. `lifelog_readonly`에 `daily_weights` 조회 권한 추가
 - 마이그레이션 `0004_daily_weights` (테이블 생성 + GRANT). 배포 때 `migrate` 서비스가 적용한다
 - README에 체중 API·MCP 설명, curl 예시, 공유용 iOS 단축어 링크와 설정 방법

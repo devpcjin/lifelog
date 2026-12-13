@@ -73,7 +73,7 @@ curl -X POST localhost:3000/ingest/weight \
   -H "X-API-Key: $INGEST_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"weightKg":72.4,"measuredAt":"2000-01-02T07:10:00+09:00"}'
-# → 201 {"id":1,"date":"2000-01-02","weightKg":72.4,"measuredAt":"2000-01-01T22:10:00.000Z","replacedKg":null,"previous":null}
+# → 201 {"id":1,"date":"2000-01-02","weightKg":72.4,"measuredAt":"2000-01-01T22:10:00.000Z","replacedKg":null,"previous":null,"message":"72.4kg 기록"}
 ```
 
 | 필드 | 설명 |
@@ -81,13 +81,15 @@ curl -X POST localhost:3000/ingest/weight \
 | `weightKg` | 숫자, 20~300. 소수 둘째 자리까지 저장한다 |
 | `measuredAt` | 선택. 오프셋이 붙은 ISO 8601 시각. 생략하면 서버가 받은 시각 |
 | 응답 `replacedKg` | 이번 요청이 덮어쓴 같은 날의 값. 없으면 `null` |
-| 응답 `previous` | 그 전 가장 최근 날의 `{date, weightKg}`. 변화량 표시에 쓴다. 없으면 `null` |
+| 응답 `previous` | 그 전 가장 최근 날의 `{date, weightKg, diffKg}`. `diffKg`는 이번 값 − 그날 값(소수 둘째 자리). 없으면 `null` |
+| 응답 `message` | 단축어가 그대로 띄우는 알림 문구. `72.1kg (어제보다 -0.3kg)`, `72.4kg으로 수정 (72.7kg)`, `72.4kg 기록`(첫 기록) |
 
 ### iOS 단축어
 
-공유용 단축어: [체중 기록하기(공유)](https://www.icloud.com/shortcuts/5ce8e8f54a6e4598b186e19893d2fc7d)
+공유용 단축어: [체중 기록하기(공유)](https://www.icloud.com/shortcuts/6e31574d2aab45e98b9725d9b1b9b94a)
 
-체중을 숫자로 입력받아 현재 시각과 함께 `POST /ingest/weight`로 보내고, 응답의 `previous`로 전날 대비 변화량을 알려 준다.
+체중을 숫자로 입력받아 현재 시각과 함께 `POST /ingest/weight`로 보내고, 응답의 `message`를 알림으로 띄운다.
+문구는 서버(`src/weight/message.ts`)가 만들므로, 문구를 바꿔도 단축어를 다시 공유할 필요가 없다.
 공유본에는 주소와 키가 비어 있다. 가져온 뒤 두 값을 채운다.
 
 | 항목 | 값 |
