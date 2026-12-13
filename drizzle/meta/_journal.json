@@ -29,6 +29,13 @@
       "when": 1796203161208,
       "tag": "0003_delete_truncated_sleep_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797163702571,
+      "tag": "0004_daily_weights",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, date, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, check, date, index, integer, jsonb, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const rawEvents = pgTable(
   "raw_events",
@@ -37,4 +37,19 @@ export const sleepSessions = pgTable(
     check("sleep_sessions_check", sql`${t.sleepEnd} > ${t.sleepStart}`),
     index("idx_sleep_sessions_wake_date").on(t.wakeDate),
   ],
+);
+
+export const dailyWeights = pgTable(
+  "daily_weights",
+  {
+    // 서울 기준 잰 날. 같은 날 다시 보내면 이 값으로 upsert한다 (마지막에 받은 값이 남는다).
+    date: date("date").primaryKey(),
+    weightKg: numeric("weight_kg", { precision: 5, scale: 2, mode: "number" }).notNull(),
+    measuredAt: timestamp("measured_at", { withTimezone: true }).notNull(),
+    rawEventId: bigint("raw_event_id", { mode: "number" })
+      .notNull()
+      .references(() => rawEvents.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("daily_weights_weight_kg_check", sql`${t.weightKg} between 20 and 300`)],
 );
