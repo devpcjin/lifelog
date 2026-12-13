@@ -1,6 +1,6 @@
 # 체중 수집
 
-체중계에 올라간 뒤 iOS 단축어에 숫자를 입력하면 `{"weightKg", "measuredAt"}`이 `POST /ingest/weight`로 간다. 서버는 원문을 `raw_events`에 남기고, 서울 날짜 하나에 한 값만 `daily_weights`에 둔다. 같은 날 다시 보내면 마지막 값으로 바뀌어(오타 고치기, 재전송) 행이 늘지 않는다. 응답의 `previous`로 단축어가 "72.4kg (-0.3)" 같은 변화량을 보여 준다.
+체중계에 올라간 뒤 iOS 단축어에 숫자를 입력하면 `{"weightKg", "measuredAt"}`이 `POST /ingest/weight`로 간다. 서버는 원문을 `raw_events`에 남기고, 서울 날짜 하나에 한 값만 `daily_weights`에 둔다. 같은 날 다시 보내면 마지막 값으로 바뀌어(오타 고치기, 재전송) 행이 늘지 않는다. 응답의 `message`(예: "72.1kg (어제보다 -0.3kg)")를 단축어가 그대로 알림으로 띄운다.
 
 ## Sub-features
 
@@ -9,6 +9,7 @@
 - `weight-resend` 같은 요청을 다시 보내면 원문은 새로 쌓이고 그 날의 행은 하나 그대로다.
 - `weight-seoul-date` 서울 자정을 막 넘긴 시각(UTC로는 전날)은 서울 날짜로 저장되고, `previous`에 그 전 가장 최근 날의 값이 온다.
 - `weight-default-time` `measuredAt`을 생략하면 서버가 받은 시각, 곧 오늘(서울)로 저장한다.
+- `weight-message` `previous.diffKg`(소수 둘째 자리)와 `message`: 첫 기록 `N kg 기록`, 수정 `N kg으로 수정 (이전값kg)`, 재전송은 수정 문구가 아님, 그 외 `N kg (어제보다 ±D kg)`.
 - `weight-auth` `X-API-Key`가 없거나 틀리면 401이고 아무것도 저장하지 않는다.
 - `weight-validate` 숫자가 아닌 체중, 오프셋 없는 시각, 20~300kg 밖의 값은 400 `invalid_body`와 `issues`, JSON이 아니면 400 `invalid_json`. 아무것도 저장하지 않는다.
 
@@ -23,11 +24,11 @@ Preconditions:
 
 - `$V doctor` 통과, DB는 `up` 직후의 빈 상태. 레시피는 아래 순서대로 데이터를 쌓는다.
 
-- **첫 값 (`weight-save`).** `$V ingest-weight weight-day1.json first`. `HTTP 201`, `{"date":"2000-03-02","weightKg":72.7,"measuredAt":"2000-03-01T22:10:00.000Z","replacedKg":null,"previous":null}`.
-- **같은 날 고치기 (`weight-replace`).** `$V ingest-weight weight-day1-fix.json fix`. `HTTP 201`, `"weightKg":72.4`, `"replacedKg":72.7`, `"previous":null`.
-- **재전송 (`weight-resend`).** `$V ingest-weight weight-day1-fix.json resend`. `HTTP 201`, `"weightKg":72.4`, `"replacedKg":72.4`.
-- **자정 직후 (`weight-seoul-date`).** `$V ingest-weight weight-day2-after-midnight.json next-day`. `HTTP 201`, `"date":"2000-03-03"`, `"measuredAt":"2000-03-02T15:30:00.000Z"`, `"replacedKg":null`, `"previous":{"date":"2000-03-02","weightKg":72.4}`.
-- **시각 생략 (`weight-default-time`).** `$V ingest-weight weight-no-time.json no-time`. `HTTP 201`, `date`가 오늘(서울), `measuredAt`이 방금 시각, `previous`가 `{"date":"2000-03-03","weightKg":72.1}`.
+- **첫 값 (`weight-save`).** `$V ingest-weight weight-day1.json first`. `HTTP 201`, `{"date":"2000-03-02","weightKg":72.7,"measuredAt":"2000-03-01T22:10:00.000Z","replacedKg":null,"previous":null,"message":"72.7kg 기록"}`.
+- **같은 날 고치기 (`weight-replace`).** `$V ingest-weight weight-day1-fix.json fix`. `HTTP 201`, `"weightKg":72.4`, `"replacedKg":72.7`, `"previous":null`, `"message":"72.4kg으로 수정 (72.7kg)"`.
+- **재전송 (`weight-resend`).** `$V ingest-weight weight-day1-fix.json resend`. `HTTP 201`, `"weightKg":72.4`, `"replacedKg":72.4`, `"message":"72.4kg 기록"` (값이 같아 수정 문구가 아니다).
+- **자정 직후 (`weight-seoul-date`).** `$V ingest-weight weight-day2-after-midnight.json next-day`. `HTTP 201`, `"date":"2000-03-03"`, `"measuredAt":"2000-03-02T15:30:00.000Z"`, `"replacedKg":null`, `"previous":{"date":"2000-03-02","weightKg":72.4,"diffKg":-0.3}`, `"message":"72.1kg (어제보다 -0.3kg)"` (`weight-message`).
+- **시각 생략 (`weight-default-time`).** `$V ingest-weight weight-no-time.json no-time`. `HTTP 201`, `date`가 오늘(서울), `measuredAt`이 방금 시각, `previous`가 `{"date":"2000-03-03","weightKg":72.1,"diffKg":-0.2}`, `message`의 일수는 2000년과 오늘 사이라 크다(`…일 전보다 -0.2kg`).
 - **키 없음 (`weight-auth`).** `$V ingest-weight weight-day1.json nokey --no-key`. `HTTP 401`, `{"error":"unauthorized"}`.
 - **잘못된 본문 (`weight-validate`).** `$V ingest-weight weight-invalid-body.json invalid`. `HTTP 400`, `issues`에 `{"path":"weightKg","message":"Invalid input: expected number, received string"}`와 `{"path":"measuredAt","message":"Invalid ISO datetime"}`. 범위 밖은 `$V ingest-weight weight-out-of-range.json range` → `{"path":"weightKg","message":"Too small: expected number to be >=20"}`. JSON이 아니면 `$V ingest-weight weight-not-json.json not-json` → `{"error":"invalid_json"}`.
 - **저장 결과 증명.** `$V sql "select date, weight_kg, measured_at at time zone 'Asia/Seoul' as measured_kst, raw_event_id from daily_weights order by date" weights`. 정확히 세 행: `2000-03-02 | 72.40 | 2000-03-02 07:12:00`, `2000-03-03 | 72.10 | 2000-03-03 00:30:00`, 그리고 오늘 날짜의 `71.90`. 2000-03-02의 `raw_event_id`는 재전송한 원문이다.
