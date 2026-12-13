@@ -9,6 +9,7 @@ import { saveSleep } from "../sleep/store.ts";
 import { summarizeSleep } from "../sleep/summarize.ts";
 import { seoulDateTime } from "../time.ts";
 import { WeightBody } from "../weight/schema.ts";
+import { describeWeight } from "../weight/message.ts";
 import { saveWeight } from "../weight/store.ts";
 
 const isIngestKey = secretMatcher(env.INGEST_API_KEY);
@@ -87,5 +88,5 @@ ingest.post("/weight", async (c) => {
     weightKg: parsed.data.weightKg,
     measuredAt: measuredAt ? new Date(measuredAt) : new Date(),
   });
-  return c.json({ id, ...saved }, 201);
+  return c.json({ id, ...saved, ...describeWeight(saved) }, 201);
 });
