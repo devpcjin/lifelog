@@ -8,6 +8,9 @@ import { SleepBody } from "../sleep/schema.ts";
 import { saveSleep } from "../sleep/store.ts";
 import { summarizeSleep } from "../sleep/summarize.ts";
 import { seoulDateTime } from "../time.ts";
+import { WeightBody } from "../weight/schema.ts";
+import { describeWeight } from "../weight/message.ts";
+import { saveWeight } from "../weight/store.ts";
 
 const isIngestKey = secretMatcher(env.INGEST_API_KEY);
 
@@ -64,4 +67,26 @@ ingest.post("/sleep", async (c) => {
     },
     201,
   );
+});
+
+ingest.post("/weight", async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+
+  const parsed = WeightBody.safeParse(body);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+    return c.json({ error: "invalid_body", issues }, 400);
+  }
+
+  const { measuredAt } = parsed.data;
+  const { rawEventId: id, ...saved } = await saveWeight(db, body, {
+    weightKg: parsed.data.weightKg,
+    measuredAt: measuredAt ? new Date(measuredAt) : new Date(),
+  });
+  return c.json({ id, ...saved, ...describeWeight(saved) }, 201);
 });

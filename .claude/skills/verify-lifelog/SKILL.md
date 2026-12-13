@@ -1,11 +1,11 @@
 ---
 name: verify-lifelog
-description: lifelog 서버(수면 수집 API POST /ingest/sleep, MCP get_sleep의 HTTP /mcp와 stdio)를 격리된 Postgres와 함께 실제로 띄워 사용자 경로대로 호출하고 증거를 남긴다. 수집·요약·저장·MCP 조회·인증·읽기 전용 계정 동작을 바꾼 뒤 "실제로 되는지" 증명할 때, 또는 앱을 띄워 확인해 달라는 요청에 쓴다.
+description: lifelog 서버(수집 API POST /ingest/sleep·/ingest/weight, MCP get_sleep·get_weight의 HTTP /mcp와 stdio)를 격리된 Postgres와 함께 실제로 띄워 사용자 경로대로 호출하고 증거를 남긴다. 수집·요약·저장·MCP 조회·인증·읽기 전용 계정 동작을 바꾼 뒤 "실제로 되는지" 증명할 때, 또는 앱을 띄워 확인해 달라는 요청에 쓴다.
 ---
 
 # verify-lifelog
 
-lifelog의 사용자는 사람이 아니라 클라이언트다. iOS 단축어가 `POST /ingest/sleep`으로 수면 구간을 보내고, Claude가 MCP 도구 `get_sleep`으로 읽는다(claude.ai 커넥터는 HTTP `/mcp`, Claude 데스크톱은 `src/mcp/stdio.ts`). 이 스킬은 그 두 클라이언트 역할을 curl과 JSON-RPC로 그대로 흉내 낸다.
+lifelog의 사용자는 사람이 아니라 클라이언트다. iOS 단축어가 `POST /ingest/sleep`으로 수면 구간을, `POST /ingest/weight`로 체중을 보내고, Claude가 MCP 도구 `get_sleep`, `get_weight`로 읽는다(claude.ai 커넥터는 HTTP `/mcp`, Claude 데스크톱은 `src/mcp/stdio.ts`). 이 스킬은 그 두 클라이언트 역할을 curl과 JSON-RPC로 그대로 흉내 낸다.
 
 모든 조작은 `scripts/verify.sh` 하나로 한다. 저장소 루트에서 실행한다.
 
@@ -38,19 +38,22 @@ $V up
 $V doctor
 ```
 
-읽기 전용이다. 다섯 줄이 모두 `ok`여야 몰 가치가 있다: 앱 pid가 `src/index.ts`인지, 포트 3900의 리스너가 그 pid인지, 컨테이너가 떠 있는지, `/health` 버전이 `package.json`과 같은지, MCP 키로 `tools/list`에 `get_sleep`이 있는지. 뭔가 이상하면 먼저 이걸 돌린다. 실패하면 `.verify/run/app.log`를 본다.
+읽기 전용이다. 다섯 줄이 모두 `ok`여야 몰 가치가 있다: 앱 pid가 `src/index.ts`인지, 포트 3900의 리스너가 그 pid인지, 컨테이너가 떠 있는지, `/health` 버전이 `package.json`과 같은지, MCP 키로 `tools/list`에 `get_sleep`과 `get_weight`가 있는지. 뭔가 이상하면 먼저 이걸 돌린다. 실패하면 `.verify/run/app.log`를 본다.
 
 ## Drive
 
 | 명령 | 사용자 경로 | 증거 파일 |
 |---|---|---|
 | `$V ingest <fixture> [이름] [--no-key]` | 단축어가 `POST /ingest/sleep` (X-API-Key) | `NN-ingest-이름.{req.json,res.json,status}` |
-| `$V mcp '<get_sleep 인자 JSON>' [이름] [--no-key]` | claude.ai 커넥터가 `POST /mcp` tools/call (Bearer) | `NN-mcp-이름.{req.json,res.json,status}` |
-| `$V stdio '<get_sleep 인자 JSON>' [이름]` | Claude 데스크톱이 띄우는 `node src/mcp/stdio.ts` (initialize → tools/call) | `NN-stdio-이름.{req.jsonl,res.jsonl,stderr.log}` |
+| `$V ingest-weight <fixture> [이름] [--no-key]` | 단축어가 `POST /ingest/weight` (X-API-Key) | `NN-ingest-weight-이름.{req.json,res.json,status}` |
+| `$V mcp [도구] '<인자 JSON>' [이름] [--no-key]` | claude.ai 커넥터가 `POST /mcp` tools/call (Bearer). 도구를 빼면 `get_sleep` | `NN-mcp-이름.{req.json,res.json,status}` |
+| `$V stdio [도구] '<인자 JSON>' [이름]` | Claude 데스크톱이 띄우는 `node src/mcp/stdio.ts` (initialize → tools/call) | `NN-stdio-이름.{req.jsonl,res.jsonl,stderr.log}` |
 | `$V sql '<쿼리>' [이름] [--readonly]` | 저장 결과 확인 (부수 효과) / 읽기 전용 계정 권한 | `NN-sql-이름.txt` (쿼리, 출력, exit) |
 | `$V evidence` | 이번 실행의 증거 디렉터리 경로 출력 | |
 
-`<fixture>`는 `fixtures/` 안의 파일 이름이나 임의 경로다. 새 시나리오가 필요하면 `fixtures/`에 같은 형식(`{"segments":[{value,start,end}]}`, 2000년, `+09:00`)으로 추가한다.
+`<fixture>`는 `fixtures/` 안의 파일 이름이나 임의 경로다. 새 시나리오가 필요하면 `fixtures/`에 같은 형식(수면 `{"segments":[{value,start,end}]}`, 체중 `weight-*.json`의 `{"weightKg","measuredAt"}`, 2000년, `+09:00`)으로 추가한다.
+
+`[도구]`는 `get_`로 시작하는 첫 인자다(`$V mcp get_weight '{}' default`). 인자 JSON은 `{`로 시작하므로 헷갈리지 않는다.
 
 기능별 레시피와 기대 결과는 `features/README.md`에서 시작한다. 바꾼 기능에 해당하는 feature 파일의 모든 진입점을 몬다.
 
@@ -60,7 +63,8 @@ $V doctor
 
 증명 기준:
 - 실제 사용자 경로로 부른다. `saveSleep` 같은 내부 함수 직접 호출이나 vitest는 증명이 아니다(그건 `pnpm test`의 몫).
-- 응답만 보지 않는다. 수집이면 `sleep_sessions`와 `raw_events`를 `sql`로 다시 읽어 부수 효과를 확인한다. 조회면 같은 데이터를 HTTP와 stdio 두 경로에서 다 확인한다.
+  다만 개발 DB에 아직 없는 테이블의 DB 테스트는 떠 있는 검증 인스턴스에 대고 돌린다: `source .verify/run/env` 뒤 `POSTGRES_PASSWORD=$PG_PASSWORD DB_HOST=127.0.0.1 DB_PORT=$PG_PORT pnpm test`. 테스트는 롤백하지만 날짜가 fixtures와 겹치면 결과가 달라지므로 데이터를 넣기 전에 돌린다.
+- 응답만 보지 않는다. 수집이면 `sleep_sessions`/`daily_weights`와 `raw_events`를 `sql`로 다시 읽어 부수 효과를 확인한다. 조회면 같은 데이터를 HTTP와 stdio 두 경로에서 다 확인한다.
 - 실패 경로도 증거다: 401(키 없음), 400(잘못된 본문), `isError`(잘못된 범위).
 - 목(mock)은 쓰지 않는다. 진짜 Postgres 18, 진짜 마이그레이션, 진짜 읽기 전용 계정이다.
 - 보고할 때 feature ID, 사용한 진입점, 증거 파일 이름을 같이 적는다.

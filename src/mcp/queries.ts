@@ -2,15 +2,17 @@
 import { asc, between } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "../db/schema.ts";
-import { sleepSessions } from "../db/schema.ts";
+import { dailyWeights, sleepSessions } from "../db/schema.ts";
 import { seoulDate, seoulMinute } from "../time.ts";
 
 export type Db = PostgresJsDatabase<typeof schema>;
 export type DateRange = { from: string; to: string };
 
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-export const DEFAULT_RANGE_DAYS = 7;
-export const MAX_RANGE_DAYS = 90;
+export type RangeLimits = { defaultDays: number; maxDays: number };
+export const SLEEP_RANGE: RangeLimits = { defaultDays: 7, maxDays: 90 };
+// 체중은 추세를 보려고 부르므로 더 길게 본다.
+export const WEIGHT_RANGE: RangeLimits = { defaultDays: 30, maxDays: 366 };
 
 const addDays = (date: string, days: number) => {
   const d = new Date(`${date}T00:00:00Z`);
@@ -24,9 +26,10 @@ const isRealDate = (date: string) => DATE_PATTERN.test(date) && addDays(date, 0)
 const daysBetween = (from: string, to: string) =>
   (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 
-/** to 기본값은 오늘(서울), from 기본값은 to 포함 최근 7일. 잘못된 범위는 RangeError. */
+/** to 기본값은 오늘(서울), from 기본값은 to 포함 최근 defaultDays일. 잘못된 범위는 RangeError. */
 export function resolveRange(
   input: { from?: string; to?: string },
+  { defaultDays, maxDays }: RangeLimits,
   today: string = seoulDate(Date.now()),
 ): DateRange {
   for (const [name, value] of Object.entries(input)) {
@@ -36,11 +39,11 @@ export function resolveRange(
   }
 
   const to = input.to ?? today;
-  const from = input.from ?? addDays(to, -(DEFAULT_RANGE_DAYS - 1));
+  const from = input.from ?? addDays(to, -(defaultDays - 1));
 
   if (from > to) throw new RangeError(`from(${from})이 to(${to})보다 늦습니다.`);
-  if (daysBetween(from, to) + 1 > MAX_RANGE_DAYS) {
-    throw new RangeError(`조회 범위는 최대 ${MAX_RANGE_DAYS}일입니다: ${from}~${to}`);
+  if (daysBetween(from, to) + 1 > maxDays) {
+    throw new RangeError(`조회 범위는 최대 ${maxDays}일입니다: ${from}~${to}`);
   }
   return { from, to };
 }
@@ -63,4 +66,14 @@ export async function getSleep(db: Db, { from, to }: DateRange) {
     awakeMin: r.awakeMin,
     awakeCount: r.awakeCount,
   }));
+}
+
+export async function getWeight(db: Db, { from, to }: DateRange) {
+  const rows = await db
+    .select()
+    .from(dailyWeights)
+    .where(between(dailyWeights.date, from, to))
+    .orderBy(asc(dailyWeights.date));
+
+  return rows.map((r) => ({ date: r.date, weightKg: r.weightKg, measuredAt: seoulMinute(r.measuredAt) }));
 }
