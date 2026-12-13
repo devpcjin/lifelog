@@ -62,10 +62,55 @@ curl -X POST localhost:3000/ingest/sleep \
 iCloud 링크는 공유한 시점의 사본이다. 단축어를 고치면 다시 공유해서 위 링크를 바꾸고, CHANGELOG에 적는다.
 공유하기 전에 URL과 `X-API-Key` 값이 비어 있는지 꼭 확인한다.
 
+## 체중
+
+체중계에 올라간 뒤 단축어에 숫자를 입력하면 `POST /ingest/weight`로 보낸다.
+서울 날짜 하나에 한 값만 남고, 같은 날 다시 보내면 마지막 값으로 바뀐다(오타를 고치려면 그날 다시 입력하면 된다).
+보낸 원문은 매번 `raw_events`에 남는다.
+
+```sh
+curl -X POST localhost:3000/ingest/weight \
+  -H "X-API-Key: $INGEST_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"weightKg":72.4,"measuredAt":"2000-01-02T07:10:00+09:00"}'
+# → 201 {"id":1,"date":"2000-01-02","weightKg":72.4,"measuredAt":"2000-01-01T22:10:00.000Z","replacedKg":null,"previous":null}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `weightKg` | 숫자, 20~300. 소수 둘째 자리까지 저장한다 |
+| `measuredAt` | 선택. 오프셋이 붙은 ISO 8601 시각. 생략하면 서버가 받은 시각 |
+| 응답 `replacedKg` | 이번 요청이 덮어쓴 같은 날의 값. 없으면 `null` |
+| 응답 `previous` | 그 전 가장 최근 날의 `{date, weightKg}`. 변화량 표시에 쓴다. 없으면 `null` |
+
+### iOS 단축어
+
+공유용 단축어: [체중 기록하기(공유)](https://www.icloud.com/shortcuts/5ce8e8f54a6e4598b186e19893d2fc7d)
+
+체중을 숫자로 입력받아 현재 시각과 함께 `POST /ingest/weight`로 보내고, 응답의 `previous`로 전날 대비 변화량을 알려 준다.
+공유본에는 주소와 키가 비어 있다. 가져온 뒤 두 값을 채운다.
+
+| 항목 | 값 |
+|---|---|
+| URL | `http://<서버>:3000/ingest/weight` (NAS면 `http://hub:3000/ingest/weight`) |
+| `X-API-Key` 헤더 | 서버 `.env`의 `INGEST_API_KEY` |
+
+- NAS로 보낼 때는 아이폰에서도 Tailscale을 켠다.
+- 응답에 `replacedKg`가 있으면 그날 이미 입력한 값을 바꾼 것이다.
+
+### MCP
+
+`get_weight(from?, to?)`가 잰 날(서울) 기준 하루 한 값을 날짜순으로 돌려준다.
+생략하면 오늘까지 최근 30일, 최대 366일. 재지 않은 날은 결과에 없다.
+
+```json
+{"from":"2000-01-01","to":"2000-01-07","weights":[{"date":"2000-01-02","weightKg":72.4,"measuredAt":"2000-01-02 07:10"}]}
+```
+
 ## MCP (Claude 데스크톱)
 
-`src/mcp/stdio.ts`는 stdio MCP 서버이고, 도구는 `get_sleep(from?, to?)` 하나다.
-DB에는 `sleep_sessions`만 읽을 수 있는 `lifelog_readonly` 계정(`DATABASE_URL_READONLY`)으로 접속한다.
+`src/mcp/stdio.ts`는 stdio MCP 서버이고, 도구는 `get_sleep(from?, to?)`와 `get_weight(from?, to?)`다.
+DB에는 `sleep_sessions`, `daily_weights`만 읽을 수 있는 `lifelog_readonly` 계정(`DATABASE_URL_READONLY`)으로 접속한다.
 
 ### Inspector로 테스트
 
@@ -146,7 +191,7 @@ Tailscale Funnel로 **`/mcp` 경로 하나만** 공개한다. `/ingest`, `/healt
 |---|---|
 | Funnel 경로 제한 | `/mcp` 외 경로(`/ingest`, `/health`)는 인터넷에서 아예 닿지 않는다 |
 | Bearer 키 (`MCP_API_KEY`) | 키가 없거나 틀리면 401. 수집 키(`INGEST_API_KEY`)와 달라서 하나가 새도 다른 쪽은 안전하다 |
-| 읽기 전용 DB 계정 (`lifelog_readonly`) | 키가 새더라도 `sleep_sessions` 조회만 된다. 원문(`raw_events`) 읽기와 모든 쓰기·스키마 변경은 DB가 거부한다 |
+| 읽기 전용 DB 계정 (`lifelog_readonly`) | 키가 새더라도 `sleep_sessions`, `daily_weights` 조회만 된다. 원문(`raw_events`) 읽기와 모든 쓰기·스키마 변경은 DB가 거부한다 |
 
 키가 샜다고 의심되면 NAS `.env`의 `MCP_API_KEY`를 새 값(`openssl rand -hex 32`)으로 바꾸고 `sudo docker compose up -d`로 app을 다시 띄운 뒤, 커넥터의 헤더도 바꾼다.
 
