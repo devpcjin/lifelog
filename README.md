@@ -49,7 +49,7 @@ curl -X POST localhost:3000/ingest/sleep \
 
 | 항목 | 값 |
 |---|---|
-| URL | `http://<서버>:3000/ingest/sleep` (NAS면 `http://hub:3000/ingest/sleep`, 맥 개발 서버면 맥의 IP) |
+| URL | `http://<서버>:3000/ingest/sleep` |
 | `X-API-Key` 헤더 | 서버 `.env`의 `INGEST_API_KEY` |
 
 - NAS로 보낼 때는 아이폰에서도 Tailscale을 켠다 (`hub`는 Tailscale MagicDNS 이름).
@@ -94,7 +94,7 @@ curl -X POST localhost:3000/ingest/weight \
 
 | 항목 | 값 |
 |---|---|
-| URL | `http://<서버>:3000/ingest/weight` (NAS면 `http://hub:3000/ingest/weight`) |
+| URL | `http://<서버>:3000/ingest/weight` |
 | `X-API-Key` 헤더 | 서버 `.env`의 `INGEST_API_KEY` |
 
 - NAS로 보낼 때는 아이폰에서도 Tailscale을 켠다.
