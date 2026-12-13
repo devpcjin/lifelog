@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 
 - 검증 스킬 `verify-lifelog` (`.claude/skills/`). 격리된 Postgres와 앱을 띄워 수집 API, MCP `get_sleep`(HTTP·stdio),
@@ -90,7 +92,8 @@
 - `sleep_sessions`만 조회할 수 있는 읽기 전용 계정 `lifelog_readonly`
 - Drizzle 마이그레이션(`pnpm db:migrate`), vitest 테스트, 로컬 샘플 점검(`pnpm sleep:check`)
 
-[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/devpcjin/lifelog/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/devpcjin/lifelog/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/devpcjin/lifelog/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/devpcjin/lifelog/compare/v0.2.1...v0.2.2
