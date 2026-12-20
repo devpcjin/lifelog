@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
 ### Added
 
 - `pnpm tag <버전> "요약"`: CHANGELOG의 해당 버전 절을 본문으로 하는 주석 태그 생성. 기존 태그 v0.1.0~v0.3.0도 이 형식으로 다시 만듦
@@ -107,7 +109,8 @@
 - `sleep_sessions`만 조회할 수 있는 읽기 전용 계정 `lifelog_readonly`
 - Drizzle 마이그레이션(`pnpm db:migrate`), vitest 테스트, 로컬 샘플 점검(`pnpm sleep:check`)
 
-[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/devpcjin/lifelog/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/devpcjin/lifelog/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/devpcjin/lifelog/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/devpcjin/lifelog/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/devpcjin/lifelog/compare/v0.2.2...v0.2.3
