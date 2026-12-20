@@ -1,4 +1,4 @@
-import { type ExtractTablesWithRelations, and, gt, inArray, lt, sql } from "drizzle-orm";
+import { type ExtractTablesWithRelations, and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import type { PostgresJsQueryResultHKT } from "drizzle-orm/postgres-js";
 import type * as schema from "../db/schema.ts";
@@ -27,19 +27,29 @@ const overlaps = (a: { sleepStart: Date; sleepEnd: Date }, b: { sleepStart: Date
  * - 새 세션이 잘린 쪽이면 저장하지 않고 skipped(fragment)로 돌려준다.
  * - 이미 저장된 행이 잘린 쪽이면 지우고 replaced로 돌려준다.
  * 같은 잠든 시각의 기록이 이미 더 늦게 끝나면 덮어쓰지 않고 skipped(shorter)로 돌려준다.
+ * 완전히 같은 원문이 이미 있으면 원문은 새로 저장하지 않고 duplicate로 알린다 (rawEventId는 기존 행).
  */
 export async function saveSleep(db: Db, payload: unknown, sessions: SleepSession[]) {
   return db.transaction(async (tx) => {
     // 원문 보존이 목적이라 파싱 결과가 아니라 받은 body를 그대로 저장한다.
-    const [row] = await tx
+    // 완전히 같은 원문이 이미 있으면 새로 쌓지 않고 그 행을 쓴다. 요약은 아래에서 똑같이 다시 계산한다.
+    const [inserted] = await tx
       .insert(rawEvents)
       .values({ kind: "sleep", payload })
+      .onConflictDoNothing({ target: rawEvents.payloadMd5, where: sql`kind = 'sleep'` })
       .returning({ id: rawEvents.id });
+    const duplicate = !inserted;
+    const [row] = inserted
+      ? [inserted]
+      : await tx
+          .select({ id: rawEvents.id })
+          .from(rawEvents)
+          .where(and(eq(rawEvents.kind, "sleep"), sql`${rawEvents.payloadMd5} = md5(${JSON.stringify(payload)}::jsonb::text)`));
     const rawEventId = row!.id;
 
     const skipped: Skipped[] = [];
     const replaced: Replaced[] = [];
-    if (sessions.length === 0) return { rawEventId, skipped, replaced };
+    if (sessions.length === 0) return { rawEventId, duplicate, skipped, replaced };
 
     // 보낸 세션 전체 범위와 겹치는 기존 행을 한 번에 읽어 온다. 며칠치라 몇 행 안 된다.
     const minStart = new Date(Math.min(...sessions.map((s) => s.sleepStart.getTime())));
@@ -65,7 +75,7 @@ export async function saveSleep(db: Db, payload: unknown, sessions: SleepSession
       await tx.delete(sleepSessions).where(inArray(sleepSessions.id, [...toDelete.keys()]));
       replaced.push(...toDelete.values());
     }
-    if (toWrite.length === 0) return { rawEventId, skipped, replaced };
+    if (toWrite.length === 0) return { rawEventId, duplicate, skipped, replaced };
 
     const written = await tx
       .insert(sleepSessions)
@@ -106,6 +116,6 @@ export async function saveSleep(db: Db, payload: unknown, sessions: SleepSession
     for (const s of toWrite) {
       if (!writtenStarts.has(s.sleepStart.getTime())) skipped.push({ session: s, reason: "shorter" });
     }
-    return { rawEventId, skipped, replaced };
+    return { rawEventId, duplicate, skipped, replaced };
   });
 }

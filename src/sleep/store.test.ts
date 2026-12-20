@@ -146,4 +146,30 @@ describe("saveSleep", () => {
       expect(rows[0]).toMatchObject({ sleepStart: full[0]!.sleepStart, rawEventId: second.rawEventId });
     });
   });
+
+  it("완전히 같은 원문은 한 번만 저장하고 세션은 그 원문을 가리킨다", async (ctx) => {
+    if (!client) return ctx.skip();
+    const { saveSleep } = await import("./store.ts");
+    const { rawEvents, sleepSessions } = await import("../db/schema.ts");
+    const full = summarizeSleep(fullNight).sessions;
+    // 키 순서만 다른 같은 내용. jsonb가 정규화하므로 같은 원문으로 본다.
+    const reordered = { segments: fullNight.map(({ value, start, end }) => ({ end, start, value })) };
+
+    await inRollback(async (tx) => {
+      const first = await saveSleep(tx, { segments: fullNight }, full);
+      const again = await saveSleep(tx, reordered, full);
+      const partial = await saveSleep(tx, { segments: partialNight }, summarizeSleep(partialNight).sessions);
+
+      expect(first.duplicate).toBe(false);
+      expect(again).toMatchObject({ duplicate: true, rawEventId: first.rawEventId, skipped: [] });
+      expect(partial.duplicate).toBe(false); // 내용이 조금이라도 다르면 새로 저장
+
+      const [{ payloadMd5 }] = await tx.select().from(rawEvents).where(eq(rawEvents.id, first.rawEventId));
+      const same = await tx.select().from(rawEvents).where(eq(rawEvents.payloadMd5, payloadMd5!));
+      expect(same).toHaveLength(1);
+
+      const [row] = await tx.select().from(sleepSessions).where(eq(sleepSessions.sleepStart, full[0]!.sleepStart));
+      expect(row).toMatchObject({ rawEventId: first.rawEventId });
+    });
+  });
 });

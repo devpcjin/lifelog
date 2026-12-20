@@ -41,7 +41,8 @@ ingest.post("/sleep", async (c) => {
 
   const { sessions, warnings } = summarizeSleep(parsed.data.segments);
 
-  const { rawEventId: id, skipped, replaced } = await saveSleep(db, body, sessions);
+  const { rawEventId: id, duplicate, skipped, replaced } = await saveSleep(db, body, sessions);
+  if (duplicate) warnings.push(`같은 원문이 이미 있어 원문은 새로 저장하지 않음 (기존 원문 id ${id})`);
   for (const { session: s, reason } of skipped) {
     const what =
       reason === "fragment"

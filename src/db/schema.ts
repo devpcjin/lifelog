@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, date, index, integer, jsonb, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, check, date, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const rawEvents = pgTable(
   "raw_events",
@@ -8,8 +8,15 @@ export const rawEvents = pgTable(
     kind: text("kind").notNull(),
     payload: jsonb("payload").notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    // jsonb는 키 순서·공백을 정규화해 저장하므로, 내용이 같으면 text로 바꾼 값과 해시도 같다.
+    payloadMd5: text("payload_md5").generatedAlwaysAs(sql`md5(payload::text)`),
   },
-  (t) => [index("idx_raw_events_kind_received_at").on(t.kind, t.receivedAt)],
+  (t) => [
+    index("idx_raw_events_kind_received_at").on(t.kind, t.receivedAt),
+    // 수면 원문은 구간마다 절대 시각이 있어 같으면 정말 같은 데이터라 한 번만 저장한다.
+    // 체중은 measuredAt 없이 보내면 받은 날이 날짜가 되므로, 같은 원문도 다른 날 기록일 수 있어 막지 않는다.
+    uniqueIndex("uq_raw_events_sleep_payload_md5").on(t.payloadMd5).where(sql`kind = 'sleep'`),
+  ],
 );
 
 export const sleepSessions = pgTable(
