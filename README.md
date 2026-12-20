@@ -38,10 +38,12 @@ curl -X POST localhost:3000/ingest/sleep \
 
 ## iOS 단축어
 
-공유용 단축어: [수면 데이터 저장하기(공유)](https://www.icloud.com/shortcuts/489da93e9204480f9bc48a53060d7418)
+공유용 단축어: [수면 데이터 저장하기(공유)](https://www.icloud.com/shortcuts/cad97adb7d5342d299ddef7b2bb0e50e)
 
-건강 앱에서 **최근 2일의 수면 샘플**을 읽어 `{"segments":[{value,start,end}]}`로 `POST /ingest/sleep`에 보낸다.
+건강 앱에서 **최근 3일의 수면 샘플**을 읽어 `{"segments":[{value,start,end}]}`로 `POST /ingest/sleep`에 보낸다.
 매일 보내면 구간이 겹치지만, 서버가 같은 구간을 중복 제거하고 `sleep_start` 기준으로 upsert하므로 행이 늘지 않는다.
+조회 기간의 시작이 자정이라 가장 오래된 밤은 앞부분이 잘려 들어오는데, 서버가 이 잘린 세션을 건너뛰고(응답 `warnings`에 1건) 온전한 밤 2개만 반영한다.
+하루 전송을 놓쳐도 다음 날 전송에 그 밤이 온전하게 다시 들어간다.
 
 ### 설정
 
