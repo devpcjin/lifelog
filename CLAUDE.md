@@ -27,4 +27,5 @@ Apple Health 데이터를 iOS 단축어로 받아 Postgres에 저장하고, MCP�
 - 스키마는 src/db/schema.ts가 기준이다. 변경은 drizzle-kit 마이그레이션(drizzle/)으로만 한다.
 - 커밋은 요청할 때만 한다. 커밋 메시지와 PR에 AI 관련 내용(Co-Authored-By 등)을 넣지 않는다.
 - 버전은 SemVer + git 태그(vX.Y.Z). 변경 사항은 CHANGELOG.md의 [Unreleased]에 쌓고 버전을 찍을 때 옮긴다.
+  태그는 `pnpm tag <버전> "요약"`으로만 만든다 (CHANGELOG의 해당 절이 태그 본문이 되는 주석 태그).
 - 나는 Postgres와 Docker를 배우는 중이다. SQL이나 설정을 바꾸면 무엇을 왜 바꿨는지 짧게 설명한다.

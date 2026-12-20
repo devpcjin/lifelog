@@ -231,7 +231,11 @@ Tailscale Funnel로 **`/mcp` 경로 하나만** 공개한다. `/ingest`, `/healt
 
 ### 이후 배포
 
-`package.json`의 `version`을 올리고 커밋·태그한 뒤 `pnpm release <버전>`. `migrate`가 매번 먼저 돌기 때문에 새 마이그레이션도 자동으로 적용된다.
+1. `package.json`의 `version`을 올리고, CHANGELOG의 [Unreleased]를 `## [<버전>] - 날짜`로 옮겨 커밋한다.
+2. `pnpm tag <버전> "한 줄 요약"`으로 태그를 만든다. CHANGELOG의 그 버전 절이 태그 본문이 된다 (`git show v<버전>`으로 확인).
+   절이 없거나 `package.json` 버전과 다르면 태그를 만들지 않는다.
+3. `git push origin main v<버전>`
+4. `pnpm release <버전>`. `migrate`가 매번 먼저 돌기 때문에 새 마이그레이션도 자동으로 적용된다.
 
 ### 확인
 

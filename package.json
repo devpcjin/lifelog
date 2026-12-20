@@ -18,6 +18,7 @@
     "mcp": "node --env-file-if-exists=.env src/mcp/stdio.ts",
     "mcp:inspect": "pnpm dlx @modelcontextprotocol/inspector node --env-file=.env src/mcp/stdio.ts",
     "build": "tsc -p tsconfig.build.json",
+    "tag": "bash scripts/tag.sh",
     "release": "bash scripts/release.sh"
   },
   "devEngines": {
